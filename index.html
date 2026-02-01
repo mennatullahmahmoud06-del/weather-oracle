@@ -1,0 +1,584 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather Oracle - Climate Likelihood Predictor</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+            color: #fff;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .stars {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .star {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle 3s infinite;
+        }
+
+        @keyframes twinkle {
+            0%, 100% {
+                opacity: 0.3;
+            }
+
+            50% {
+                opacity: 1;
+            }
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            padding: 40px 20px;
+            animation: fadeInDown 0.8s ease;
+        }
+
+        h1 {
+            font-size: 3.5rem;
+            background: linear-gradient(45deg, #fff, #64b5f6, #fff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+            font-weight: 700;
+            letter-spacing: 2px;
+        }
+
+        .subtitle {
+            font-size: 1.2rem;
+            color: #b0bec5;
+            margin-bottom: 30px;
+        }
+
+        .demo-cities {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-bottom: 40px;
+        }
+
+        .city-chip {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+
+            .city-chip:hover {
+                background: rgba(100, 181, 246, 0.3);
+                transform: translateY(-2px);
+                box-shadow: 0 4px 20px rgba(100, 181, 246, 0.3);
+            }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            animation: fadeInUp 0.8s ease 0.2s both;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s ease;
+        }
+
+            .glass-card:hover {
+                transform: translateY(-5px);
+                box-shadow: 0 12px 40px rgba(100, 181, 246, 0.2);
+            }
+
+        .card-title {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            color: #64b5f6;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #map {
+            height: 400px;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #b0bec5;
+            font-size: 0.9rem;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            color: #fff;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+            input:focus, select:focus {
+                outline: none;
+                border-color: #64b5f6;
+                background: rgba(255, 255, 255, 0.15);
+            }
+
+        .btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(45deg, #42a5f5, #478ed1);
+            border: none;
+            border-radius: 10px;
+            color: #fff;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(66, 165, 245, 0.3);
+        }
+
+            .btn:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 6px 25px rgba(66, 165, 245, 0.5);
+            }
+
+            .btn:disabled {
+                opacity: 0.5;
+                cursor: not-allowed;
+            }
+
+        .results {
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+
+            .results.show {
+                display: block;
+            }
+
+        .probability-card {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            border-left: 4px solid;
+        }
+
+        .heat-card {
+            border-left-color: #ff6b6b;
+        }
+
+        .rain-card {
+            border-left-color: #4ecdc4;
+        }
+
+        .prob-label {
+            font-size: 0.9rem;
+            color: #b0bec5;
+            margin-bottom: 10px;
+        }
+
+        .prob-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+
+        .prob-bar {
+            height: 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .prob-fill {
+            height: 100%;
+            border-radius: 10px;
+            transition: width 1s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .heat-fill {
+            background: linear-gradient(90deg, #ff6b6b, #ff8787);
+        }
+
+        .rain-fill {
+            background: linear-gradient(90deg, #4ecdc4, #44a5a0);
+        }
+
+        .prob-fill::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            animation: shimmer 2s infinite;
+        }
+
+        @keyframes shimmer {
+            0% {
+                transform: translateX(-100%);
+            }
+
+            100% {
+                transform: translateX(100%);
+            }
+        }
+
+        .location-info {
+            background: rgba(100, 181, 246, 0.1);
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(100, 181, 246, 0.2);
+        }
+
+        .loader {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+
+            .loader.show {
+                display: block;
+            }
+
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-top: 4px solid #64b5f6;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        @media (max-width: 968px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+
+            h1 {
+                font-size: 2.5rem;
+            }
+        }
+
+        .interpretation {
+            font-size: 0.9rem;
+            color: #90a4ae;
+            margin-top: 10px;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="stars" id="stars"></div>
+
+    <div class="container">
+        <header>
+            <h1>⚡ Weather Oracle</h1>
+            <p class="subtitle">Predict Climate Likelihoods Using 30 Years of NASA Data</p>
+
+            <div class="demo-cities">
+                <div class="city-chip" data-lat="48.8566" data-lon="2.3522">📍 Paris</div>
+                <div class="city-chip" data-lat="30.0444" data-lon="31.2357">📍 Cairo</div>
+                <div class="city-chip" data-lat="40.7128" data-lon="-74.0060">📍 New York</div>
+                <div class="city-chip" data-lat="19.0760" data-lon="72.8777">📍 Mumbai</div>
+                <div class="city-chip" data-lat="-33.8688" data-lon="151.2093">📍 Sydney</div>
+                <div class="city-chip" data-lat="51.5074" data-lon="-0.1278">📍 London</div>
+            </div>
+        </header>
+
+        <div class="main-content">
+            <div class="glass-card">
+                <h2 class="card-title">🗺️ Select Location</h2>
+                <div id="map"></div>
+
+                <div style="margin-top: 20px;">
+                    <div class="input-group">
+                        <label>Latitude</label>
+                        <input type="number" id="lat" step="0.0001" placeholder="e.g., 48.8566">
+                    </div>
+                    <div class="input-group">
+                        <label>Longitude</label>
+                        <input type="number" id="lon" step="0.0001" placeholder="e.g., 2.3522">
+                    </div>
+                    <div class="input-group">
+                        <label>Month</label>
+                        <select id="month">
+                            <option value="1">January</option>
+                            <option value="2">February</option>
+                            <option value="3">March</option>
+                            <option value="4">April</option>
+                            <option value="5">May</option>
+                            <option value="6">June</option>
+                            <option value="7" selected>July</option>
+                            <option value="8">August</option>
+                            <option value="9">September</option>
+                            <option value="10">October</option>
+                            <option value="11">November</option>
+                            <option value="12">December</option>
+                        </select>
+                    </div>
+                    <button class="btn" id="analyzeBtn">🔮 Analyze Climate</button>
+                </div>
+            </div>
+
+            <div class="glass-card">
+                <h2 class="card-title">📊 Likelihood Analysis</h2>
+
+                <div class="loader" id="loader">
+                    <div class="spinner"></div>
+                    <p>Analyzing 30 years of NASA climate data...</p>
+                    <p style="font-size: 0.9rem; color: #90a4ae; margin-top: 10px;">This may take 20-30 seconds</p>
+                </div>
+
+                <div class="results" id="results">
+                    <div class="location-info" id="locationInfo"></div>
+
+                    <div class="probability-card heat-card">
+                        <div class="prob-label">🌡️ Extreme Heat Likelihood (>35°C)</div>
+                        <div class="prob-value" id="heatValue">--</div>
+                        <div class="prob-bar">
+                            <div class="prob-fill heat-fill" id="heatBar" style="width: 0%"></div>
+                        </div>
+                        <div class="interpretation" id="heatInterpret"></div>
+                    </div>
+
+                    <div class="probability-card rain-card">
+                        <div class="prob-label">🌧️ Heavy Rainfall Likelihood (>20mm)</div>
+                        <div class="prob-value" id="rainValue">--</div>
+                        <div class="prob-bar">
+                            <div class="prob-fill rain-fill" id="rainBar" style="width: 0%"></div>
+                        </div>
+                        <div class="interpretation" id="rainInterpret"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <script>
+        // Create animated stars
+        const starsContainer = document.getElementById('stars');
+        for (let i = 0; i < 100; i++) {
+            const star = document.createElement('div');
+            star.className = 'star';
+            star.style.left = Math.random() * 100 + '%';
+            star.style.top = Math.random() * 100 + '%';
+            star.style.animationDelay = Math.random() * 3 + 's';
+            starsContainer.appendChild(star);
+        }
+
+        // Initialize map
+        const map = L.map('map').setView([30, 0], 2);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+            maxZoom: 19
+        }).addTo(map);
+
+        let marker;
+
+        // Map click handler
+        map.on('click', function(e) {
+            const lat = e.latlng.lat.toFixed(4);
+            const lon = e.latlng.lng.toFixed(4);
+            document.getElementById('lat').value = lat;
+            document.getElementById('lon').value = lon;
+
+            if (marker) {
+                map.removeLayer(marker);
+            }
+            marker = L.marker([lat, lon]).addTo(map);
+            const API_URL = `https://localhost:7036/api/likelihood?lat=${lat}&lon=${lon}&month=${month}`;
+
+        });
+
+        // Demo city chips
+        document.querySelectorAll('.city-chip').forEach(chip => {
+            chip.addEventListener('click', function() {
+                const lat = this.dataset.lat;
+                const lon = this.dataset.lon;
+                document.getElementById('lat').value = lat;
+                document.getElementById('lon').value = lon;
+
+                if (marker) {
+                    map.removeLayer(marker);
+                }
+                marker = L.marker([lat, lon]).addTo(map);
+                map.setView([lat, lon], 5);
+            });
+        });
+
+        // Analyze button
+        document.getElementById('analyzeBtn').addEventListener('click', async function() {
+            const lat = document.getElementById('lat').value;
+            const lon = document.getElementById('lon').value;
+            const month = document.getElementById('month').value;
+
+            if (!lat || !lon) {
+                alert('Please select a location or enter coordinates');
+                return;
+            }
+
+            const loader = document.getElementById('loader');
+            const results = document.getElementById('results');
+            const btn = this;
+
+            loader.classList.add('show');
+            results.classList.remove('show');
+            btn.disabled = true;
+
+            try {
+                // CHANGE THIS to your actual backend URL
+                const API_URL = `https://localhost:5001/api/likelihood?lat=${lat}&lon=${lon}&month=${month}`;
+
+                const response = await fetch(API_URL);
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'API request failed');
+                }
+
+                // Update UI
+                const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                document.getElementById('locationInfo').innerHTML = `
+                    📍 <strong>Location:</strong> ${lat}, ${lon}<br>
+                    📅 <strong>Month:</strong> ${monthNames[month - 1]}<br>
+                    📊 <strong>Data Source:</strong> NASA POWER (1981-2010)
+                `;
+
+                const heatProb = data.probabilities.heat_above_35C || 0;
+                const rainProb = data.probabilities.rain_above_20mm || 0;
+
+                document.getElementById('heatValue').textContent = (heatProb * 100).toFixed(1) + '%';
+                document.getElementById('rainValue').textContent = (rainProb * 100).toFixed(1) + '%';
+
+                setTimeout(() => {
+                    document.getElementById('heatBar').style.width = (heatProb * 100) + '%';
+                    document.getElementById('rainBar').style.width = (rainProb * 100) + '%';
+                }, 100);
+
+                // Interpretations
+                document.getElementById('heatInterpret').textContent =
+                    heatProb > 0.5 ? 'Very high likelihood - expect extreme heat' :
+                    heatProb > 0.2 ? 'Moderate likelihood - possible heat waves' :
+                    heatProb > 0.05 ? 'Low likelihood - occasional hot days' :
+                    'Very low likelihood - rare extreme heat';
+
+                document.getElementById('rainInterpret').textContent =
+                    rainProb > 0.5 ? 'Very high likelihood - expect heavy rainfall' :
+                    rainProb > 0.2 ? 'Moderate likelihood - prepare for wet weather' :
+                    rainProb > 0.05 ? 'Low likelihood - occasional heavy rain' :
+                    'Very low likelihood - typically dry';
+
+                loader.classList.remove('show');
+                results.classList.add('show');
+
+            } catch (error) {
+                alert('Error: ' + error.message);
+                loader.classList.remove('show');
+            } finally {
+                btn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
